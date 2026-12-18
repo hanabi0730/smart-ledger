@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智慧雲端記帳本 | 網站系統建置期末專題</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts: Inter & Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- 載入 Font Awesome 圖示 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- 載入 Chart.js 圖表套件 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* 自訂捲軸樣式 */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-sm">
+                    <i class="fa-solid fa-wallet text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg text-slate-900 leading-tight">智慧雲端記帳本</h1>
+                    <p class="text-xs text-slate-500 flex items-center gap-1">
+                        <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                        <span id="db-status-text">連線中...</span>
+                    </p>
+                </div>
+            </div>
+            
+            <!-- 登入與使用者資訊 (A5 課程技術：匿名/帳號登入) -->
+            <div class="flex items-center space-x-3">
+                <div id="user-badge" class="hidden sm:flex items-center bg-slate-100 px-3 py-1.5 rounded-full text-xs text-slate-600 font-medium">
+                    <i class="fa-solid fa-user-shield mr-1.5 text-indigo-500"></i>
+                    <span id="user-id-display" class="truncate max-w-[120px]">未登入</span>
+                </div>
+                <button id="export-csv-btn" class="text-sm bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3 py-1.5 rounded-lg font-medium transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-file-csv text-emerald-600"></i>
+                    <span class="hidden sm:inline">匯出報表</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- 財務總覽卡片 (Dashboard) -->
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- 總結餘 -->
+            <div class="bg-gradient-to-br from-indigo-600 to-indigo-700 rounded-2xl p-5 text-white shadow-md">
+                <div class="flex items-center justify-between opacity-80 mb-2">
+                    <span class="text-sm font-medium">目前總結餘</span>
+                    <i class="fa-solid fa-scale-balanced text-lg"></i>
+                </div>
+                <div class="text-3xl font-bold tracking-tight" id="total-balance">NT$ 0</div>
+                <div class="mt-3 text-xs bg-white/15 inline-block px-2.5 py-1 rounded-full">
+                    雲端即時同步中
+                </div>
+            </div>
+
+            <!-- 總收入 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-sm font-medium">總收入</span>
+                    <span class="w-8 h-8 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i class="fa-solid fa-arrow-trend-up"></i>
+                    </span>
+                </div>
+                <div class="text-2xl font-bold text-emerald-600" id="total-income">NT$ 0</div>
+                <div class="mt-2 text-xs text-slate-400">包含薪資、獎金與其他收入</div>
+            </div>
+
+            <!-- 總支出 -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between text-slate-500 mb-2">
+                    <span class="text-sm font-medium">總支出</span>
+                    <span class="w-8 h-8 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i class="fa-solid fa-arrow-trend-down"></i>
+                    </span>
+                </div>
+                <div class="text-2xl font-bold text-rose-600" id="total-expense">NT$ 0</div>
+                <div class="mt-2 text-xs text-slate-400">包含飲食、交通、娛樂等花費</div>
+            </div>
+        </section>
+
+        <!-- 新增記帳表單與紀錄列表 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- 左側：新增紀錄表單 -->
+            <section class="lg:col-span-5">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sticky top-24">
+                    <h2 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-plus text-indigo-600"></i>
+                        新增收支紀錄
+                    </h2>
+
+                    <form id="transaction-form" class="space-y-4">
+                        <!-- 收支類型切換 -->
+                        <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-xl">
+                            <button type="button" id="type-expense-btn" data-type="expense" class="type-toggle py-2 rounded-lg text-sm font-semibold transition bg-white text-rose-600 shadow-sm">
+                                支出
+                            </button>
+                            <button type="button" id="type-income-btn" data-type="income" class="type-toggle py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-slate-700">
+                                收入
+                            </button>
+                        </div>
+
+                        <!-- 金額 -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5" for="amount">金額 (NT$)</label>
+                            <input type="number" id="amount" required min="1" step="1" placeholder="例如：120"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        </div>
+
+                        <!-- 分類與日期 -->
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5" for="category">分類</label>
+                                <select id="category" required
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                                    <!-- 選項由 JS 動態產生 -->
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1.5" for="date">日期</label>
+                                <input type="date" id="date" required
+                                    class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                            </div>
+                        </div>
+
+                        <!-- 備註 -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1.5" for="note">項目說明 / 備註</label>
+                            <input type="text" id="note" required placeholder="例如：午餐雞腿便當"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+                        </div>
+
+                        <!-- 支出專屬：刷卡手續費提醒 -->
+                        <div id="expense-card-box" class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2">
+                            <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-amber-800 select-none">
+                                <input type="checkbox" id="is-credit-card" class="w-4 h-4 accent-amber-600 rounded">
+                                <i class="fa-regular fa-credit-card"></i>
+                                <span>這筆是刷卡消費</span>
+                            </label>
+                            <div id="card-fee-tip" class="hidden text-xs text-amber-700 bg-white/80 rounded-lg p-2.5 border border-amber-100 space-y-1.5">
+                                <p>💡 提醒：若是海外或跨國刷卡，別忘了加上手續費（通常約 1.5%）。</p>
+                                <button type="button" id="add-fee-btn"
+                                    class="inline-flex items-center gap-1 bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-md text-[11px] font-medium transition">
+                                    <i class="fa-solid fa-calculator"></i>
+                                    <span>幫我加上 1.5% 手續費</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 收入專屬：當月回饋金提醒 -->
+                        <div id="income-cashback-tip" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-800 flex items-start gap-2">
+                            <i class="fa-solid fa-gift text-emerald-600 mt-0.5"></i>
+                            <div>
+                                <p class="font-semibold">當月回饋金提醒</p>
+                                <p class="text-emerald-700 mt-0.5">記得檢查本月帳單是否有「信用卡現金回饋」或「點數折抵」，有的話可以一併記為收入喔！</p>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="submit-btn"
+                            class="w-full bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-cloud-arrow-up"></i>
+                            <span>儲存至雲端資料庫</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- 右側：紀錄列表與篩選 -->
+            <section class="lg:col-span-7 space-y-4">
+                <!-- 支出分類圓餅圖 -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <h2 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-indigo-600"></i>
+                        支出分類佔比
+                    </h2>
+                    <div class="relative h-56 w-full flex items-center justify-center">
+                        <canvas id="expense-chart"></canvas>
+                        <p id="chart-empty-msg" class="text-sm text-slate-400 hidden absolute">目前尚無支出紀錄</p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-clock-rotate-left text-indigo-600"></i>
+                            最近收支明細
+                        </h2>
+                        
+                        <!-- 篩選器 -->
+                        <div class="flex items-center gap-2">
+                            <select id="filter-type" class="text-xs px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="all">全部類型</option>
+                                <option value="expense">只看支出</option>
+                                <option value="income">只看收入</option>
+                            </select>
+                            <input type="text" id="search-input" placeholder="搜尋備註..." 
+                                class="text-xs px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-32 sm:w-40">
+                        </div>
+                    </div>
+
+                    <!-- 列表容器 -->
+                    <div id="transaction-list" class="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+                        <!-- 載入中狀態 -->
+                        <div class="text-center py-12 text-slate-400">
+                            <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2"></i>
+                            <p class="text-sm">正在從資料庫讀取資料...</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- 頁尾資訊 -->
+    <footer class="bg-white border-t border-slate-200 mt-auto py-4">
+        <div class="max-w-5xl mx-auto px-4 text-center text-xs text-slate-400">
+            網站系統建置與規劃期末專題 — 智慧雲端記帳本 | 資料庫已啟用安全存取隔離
+        </div>
+    </footer>
+
+    <!-- 自訂訊息提示框 (取代 alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+            <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="toast-message">操作成功</span>
+        </div>
+    </div>
+
+    <!-- Firebase 模組化腳本 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, deleteDoc, doc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 1. 初始化環境變數與 Firebase (已套用你的專案設定)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'smart-ledger-6e359';
+        const defaultFirebaseConfig = {
+            apiKey: "AIzaSyCeYsojot8yFRNTIOaaHSVJfNFPmfw4-S4",
+            authDomain: "smart-ledger-6e359.firebaseapp.com",
+            projectId: "smart-ledger-6e359",
+            storageBucket: "smart-ledger-6e359.firebasestorage.app",
+            messagingSenderId: "309839559584",
+            appId: "1:309839559584:web:9e164b9c91f86accf5c2c5"
+        };
+        const hasFirebaseConfig = true;
+
+        let app, auth, db, currentUser = null;
+        let allTransactions = [];
+        let expenseChart = null;
+        let unsubscribeSnapshot = null;
+
+        // 分類設定
+        const categories = {
+            expense: [
+                { id: 'food', name: '飲食', icon: 'fa-utensils', color: 'text-orange-500 bg-orange-50' },
+                { id: 'transport', name: '交通', icon: 'fa-bus', color: 'text-blue-500 bg-blue-50' },
+                { id: 'shopping', name: '購物', icon: 'fa-bag-shopping', color: 'text-pink-500 bg-pink-50' },
+                { id: 'entertainment', name: '娛樂', icon: 'fa-gamepad', color: 'text-purple-500 bg-purple-50' },
+                { id: 'bills', name: '帳單', icon: 'fa-file-invoice-dollar', color: 'text-slate-600 bg-slate-100' },
+                { id: 'other_exp', name: '其他支出', icon: 'fa-ellipsis', color: 'text-gray-500 bg-gray-100' }
+            ],
+            income: [
+                { id: 'salary', name: '薪資', icon: 'fa-money-bill-wave', color: 'text-emerald-600 bg-emerald-50' },
+                { id: 'bonus', name: '獎金', icon: 'fa-gift', color: 'text-amber-500 bg-amber-50' },
+                { id: 'investment', name: '投資', icon: 'fa-chart-line', color: 'text-indigo-500 bg-indigo-50' },
+                { id: 'other_inc', name: '其他收入', icon: 'fa-plus', color: 'text-teal-500 bg-teal-50' }
+            ]
+        };
+
+        let currentType = 'expense';
+
+        // DOM 元素
+        const dbStatusDot = document.getElementById('db-status-dot');
+        const dbStatusText = document.getElementById('db-status-text');
+        const userIdDisplay = document.getElementById('user-id-display');
+        const form = document.getElementById('transaction-form');
+        const amountInput = document.getElementById('amount');
+        const categorySelect = document.getElementById('category');
+        const dateInput = document.getElementById('date');
+        const noteInput = document.getElementById('note');
+        const transactionList = document.getElementById('transaction-list');
+        const filterType = document.getElementById('filter-type');
+        const searchInput = document.getElementById('search-input');
+        const totalBalanceEl = document.getElementById('total-balance');
+        const totalIncomeEl = document.getElementById('total-income');
+        const totalExpenseEl = document.getElementById('total-expense');
+        const typeExpenseBtn = document.getElementById('type-expense-btn');
+        const typeIncomeBtn = document.getElementById('type-income-btn');
+        const exportCsvBtn = document.getElementById('export-csv-btn');
+        const expenseCardBox = document.getElementById('expense-card-box');
+        const isCreditCardCheckbox = document.getElementById('is-credit-card');
+        const cardFeeTip = document.getElementById('card-fee-tip');
+        const addFeeBtn = document.getElementById('add-fee-btn');
+        const incomeCashbackTip = document.getElementById('income-cashback-tip');
+
+        // 設定今天為預設日期
+        dateInput.valueAsDate = new Date();
+
+        // 更新分類選單
+        function updateCategoryOptions() {
+            categorySelect.innerHTML = categories[currentType]
+                .map(c => `<option value="${c.id}">${c.name}</option>`)
+                .join('');
+        }
+        updateCategoryOptions();
+
+        // 切換支出/收入按鈕邏輯
+        function setType(type) {
+            currentType = type;
+            if (type === 'expense') {
+                typeExpenseBtn.className = 'type-toggle py-2 rounded-lg text-sm font-semibold transition bg-white text-rose-600 shadow-sm';
+                typeIncomeBtn.className = 'type-toggle py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-slate-700';
+                expenseCardBox.classList.remove('hidden');
+                incomeCashbackTip.classList.add('hidden');
+            } else {
+                typeIncomeBtn.className = 'type-toggle py-2 rounded-lg text-sm font-semibold transition bg-white text-emerald-600 shadow-sm';
+                typeExpenseBtn.className = 'type-toggle py-2 rounded-lg text-sm font-semibold transition text-slate-500 hover:text-slate-700';
+                expenseCardBox.classList.add('hidden');
+                incomeCashbackTip.classList.remove('hidden');
+            }
+            updateCategoryOptions();
+        }
+        typeExpenseBtn.addEventListener('click', () => setType('expense'));
+        typeIncomeBtn.addEventListener('click', () => setType('income'));
+
+        // 勾選「刷卡消費」時顯示手續費提醒
+        isCreditCardCheckbox.addEventListener('change', () => {
+            cardFeeTip.classList.toggle('hidden', !isCreditCardCheckbox.checked);
+        });
+
+        // 一鍵加上 1.5% 手續費並註記在備註中
+        addFeeBtn.addEventListener('click', () => {
+            const baseAmount = Number(amountInput.value);
+            if (!baseAmount || baseAmount <= 0) {
+                showToast('請先輸入原始刷卡金額', true);
+                amountInput.focus();
+                return;
+            }
+            const fee = Math.round(baseAmount * 0.015);
+            amountInput.value = baseAmount + fee;
+            if (!noteInput.value.includes('含手續費')) {
+                noteInput.value = (noteInput.value.trim() ? noteInput.value.trim() + ' ' : '') + `(含手續費 $${fee})`;
+            }
+            showToast(`已自動加上 1.5% 手續費 NT$ ${fee}`);
+        });
+
+        // Toast 提示訊息
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            const toastIcon = document.getElementById('toast-icon');
+            toastMsg.textContent = message;
+            toastIcon.className = isError 
+                ? 'fa-solid fa-circle-exclamation text-rose-400' 
+                : 'fa-solid fa-circle-check text-emerald-400';
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // 格式化金額
+        function formatCurrency(num) {
+            return 'NT$ ' + Number(num).toLocaleString('zh-TW');
+        }
+
+        // 取得分類資訊
+        function getCategoryInfo(type, categoryId) {
+            const list = categories[type] || [];
+            return list.find(c => c.id === categoryId) || { name: '未分類', icon: 'fa-tag', color: 'text-slate-500 bg-slate-100' };
+        }
+
+        // 更新支出圓餅圖
+        function updateExpenseChart() {
+            const canvas = document.getElementById('expense-chart');
+            const emptyMsg = document.getElementById('chart-empty-msg');
+            if (!canvas) return;
+
+            const totals = {};
+            allTransactions
+                .filter(item => item.type === 'expense')
+                .forEach(item => {
+                    const catName = getCategoryInfo('expense', item.category).name;
+                    totals[catName] = (totals[catName] || 0) + Number(item.amount);
+                });
+
+            const labels = Object.keys(totals);
+            const data = Object.values(totals);
+
+            if (labels.length === 0) {
+                canvas.classList.add('hidden');
+                emptyMsg.classList.remove('hidden');
+                if (expenseChart) {
+                    expenseChart.destroy();
+                    expenseChart = null;
+                }
+                return;
+            }
+
+            canvas.classList.remove('hidden');
+            emptyMsg.classList.add('hidden');
+
+            const palette = ['#f97316', '#3b82f6', '#ec4899', '#a855f7', '#64748b', '#14b8a6', '#eab308'];
+
+            if (expenseChart) {
+                expenseChart.data.labels = labels;
+                expenseChart.data.datasets[0].data = data;
+                expenseChart.update();
+            } else {
+                expenseChart = new Chart(canvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: data,
+                            backgroundColor: palette.slice(0, labels.length),
+                            borderWidth: 2,
+                            borderColor: '#ffffff'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    font: { family: "'Inter', 'Noto Sans TC', sans-serif", size: 12 },
+                                    padding: 12,
+                                    usePointStyle: true
+                                }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(ctx) {
+                                        const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                        const pct = total ? Math.round((ctx.parsed / total) * 100) : 0;
+                                        return ` ${ctx.label}: NT$ ${ctx.parsed.toLocaleString('zh-TW')} (${pct}%)`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+        }
+
+        // 渲染總覽與列表
+        function renderUI() {
+            const filterVal = filterType.value;
+            const searchVal = searchInput.value.trim().toLowerCase();
+
+            // 計算總額
+            let totalIncome = 0;
+            let totalExpense = 0;
+            allTransactions.forEach(item => {
+                if (item.type === 'income') totalIncome += Number(item.amount);
+                else totalExpense += Number(item.amount);
+            });
+
+            totalIncomeEl.textContent = formatCurrency(totalIncome);
+            totalExpenseEl.textContent = formatCurrency(totalExpense);
+            totalBalanceEl.textContent = formatCurrency(totalIncome - totalExpense);
+
+            // 更新支出圓餅圖
+            updateExpenseChart();
+
+            // 篩選資料
+            const filtered = allTransactions
+                .filter(item => filterVal === 'all' || item.type === filterVal)
+                .filter(item => !searchVal || (item.note && item.note.toLowerCase().includes(searchVal)))
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+            if (filtered.length === 0) {
+                transactionList.innerHTML = `
+                    <div class="text-center py-10 text-slate-400">
+                        <i class="fa-regular fa-folder-open text-3xl mb-2 opacity-60"></i>
+                        <p class="text-sm">目前沒有符合條件的記帳紀錄</p>
+                    </div>
+                `;
+                return;
+            }
+
+            transactionList.innerHTML = filtered.map(item => {
+                const cat = getCategoryInfo(item.type, item.category);
+                const isInc = item.type === 'income';
+                const sign = isInc ? '+' : '-';
+                const amountClass = isInc ? 'text-emerald-600' : 'text-rose-600';
+
+                return `
+                    <div class="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50 transition group">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl ${cat.color} flex items-center justify-center shrink-0">
+                                <i class="fa-solid ${cat.icon}"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="text-sm font-semibold text-slate-800 truncate">${item.note}</p>
+                                <p class="text-xs text-slate-400 flex items-center gap-2">
+                                    <span>${item.date}</span>
+                                    <span>•</span>
+                                    <span>${cat.name}</span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3 shrink-0">
+                            <span class="text-sm font-bold ${amountClass}">${sign} ${formatCurrency(item.amount)}</span>
+                            <button onclick="window.deleteRecord('${item.id}')" title="刪除紀錄"
+                                class="text-slate-300 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                                <i class="fa-solid fa-trash-can text-sm"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 刪除紀錄 (掛載至 window 供 HTML onclick 呼叫)
+        window.deleteRecord = async function(id) {
+            try {
+                if (db && currentUser) {
+                    const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'transactions', id);
+                    await deleteDoc(docRef);
+                    showToast('已從雲端資料庫刪除紀錄');
+                } else {
+                    allTransactions = allTransactions.filter(t => t.id !== id);
+                    renderUI();
+                    showToast('已刪除紀錄 (展示模式)');
+                }
+            } catch (err) {
+                console.error('刪除失敗:', err);
+                showToast('刪除失敗，請稍後再試', true);
+            }
+        };
+
+        // 監聽篩選與搜尋
+        filterType.addEventListener('change', renderUI);
+        searchInput.addEventListener('input', renderUI);
+
+        // 表單送出：新增紀錄
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const amount = Number(amountInput.value);
+            const category = categorySelect.value;
+            const date = dateInput.value;
+            const note = noteInput.value.trim();
+
+            if (!amount || amount <= 0 || !note) {
+                showToast('請輸入正確的金額與備註', true);
+                return;
+            }
+
+            const newRecord = {
+                type: currentType,
+                amount,
+                category,
+                date,
+                note,
+                createdAt: new Date().toISOString()
+            };
+
+            try {
+                if (db && currentUser) {
+                    const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'transactions');
+                    await addDoc(colRef, {
+                        ...newRecord,
+                        serverTime: serverTimestamp()
+                    });
+                    showToast('已成功儲存至雲端資料庫！');
+                } else {
+                    allTransactions.unshift({ id: 'demo-' + Date.now(), ...newRecord });
+                    renderUI();
+                    showToast('已新增紀錄 (展示模式)');
+                }
+                amountInput.value = '';
+                noteInput.value = '';
+                isCreditCardCheckbox.checked = false;
+                cardFeeTip.classList.add('hidden');
+                amountInput.focus();
+            } catch (err) {
+                console.error('新增失敗:', err);
+                showToast('儲存失敗，請檢查網路連線', true);
+            }
+        });
+
+        // 匯出 CSV 報表
+        exportCsvBtn.addEventListener('click', () => {
+            if (allTransactions.length === 0) {
+                showToast('目前沒有資料可供匯出', true);
+                return;
+            }
+            const headers = ['日期', '類型', '分類', '項目說明', '金額'];
+            const rows = allTransactions.map(item => [
+                item.date,
+                item.type === 'income' ? '收入' : '支出',
+                getCategoryInfo(item.type, item.category).name,
+                `"${(item.note || '').replace(/"/g, '""')}"`,
+                item.type === 'income' ? item.amount : -item.amount
+            ]);
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `記帳報表_${new Date().toISOString().slice(0, 10)}.csv`;
+            link.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出 CSV 報表');
+        });
+
+        // 啟動應用程式與資料庫連線
+        async function initApp() {
+            if (!hasFirebaseConfig) {
+                // 若在本地無設定檔環境下，載入展示資料
+                dbStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+                dbStatusText.textContent = '本地展示模式 (未連接雲端)';
+                userIdDisplay.textContent = 'Demo-User';
+                allTransactions = [
+                    { id: '1', type: 'income', amount: 28000, category: 'salary', date: new Date().toISOString().slice(0, 10), note: '打工/實習薪資' },
+                    { id: '2', type: 'expense', amount: 120, category: 'food', date: new Date().toISOString().slice(0, 10), note: '午餐便當' },
+                    { id: '3', type: 'expense', amount: 35, category: 'transport', date: new Date().toISOString().slice(0, 10), note: '公車車資' }
+                ];
+                renderUI();
+                return;
+            }
+
+            try {
+                const firebaseConfig = typeof __firebase_config !== 'undefined'
+                    ? JSON.parse(__firebase_config)
+                    : defaultFirebaseConfig;
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // 先進行身分驗證 (符合規則 3)
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        dbStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+                        dbStatusText.textContent = '雲端資料庫已連線';
+                        userIdDisplay.textContent = `UID: ${user.uid.slice(0, 6)}...`;
+
+                        // 訂閱使用者的私人記帳資料 (符合規則 1 與規則 2)
+                        const colRef = collection(db, 'artifacts', appId, 'users', user.uid, 'transactions');
+                        if (unsubscribeSnapshot) unsubscribeSnapshot();
+                        
+                        unsubscribeSnapshot = onSnapshot(colRef, (snapshot) => {
+                            allTransactions = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                            renderUI();
+                        }, (error) => {
+                            console.error('Firestore 監聽錯誤:', error);
+                            showToast('讀取資料庫失敗', true);
+                        });
+                    }
+                });
+            } catch (err) {
+                console.error('Firebase 初始化錯誤:', err);
+                dbStatusDot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+                dbStatusText.textContent = '資料庫連線失敗';
+                showToast('無法連線至雲端資料庫', true);
+            }
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
